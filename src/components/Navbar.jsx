@@ -51,7 +51,7 @@ function SearchBox({
           <input
             ref={inputRef}
             id={id}
-            type="search"
+            type="text"
             enterKeyHint="search"
             autoComplete="off"
             value={searchQuery}
