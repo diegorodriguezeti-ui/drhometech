@@ -10,7 +10,7 @@ export default function Navbar({
   isAdminRoute = false,
 }) {
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur-md">
+    <header className="relative z-40 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur-md">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between gap-3 sm:gap-6">
           {/* Brand */}
