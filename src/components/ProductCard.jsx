@@ -1,4 +1,4 @@
-import { Eye, Package, ShoppingCart } from 'lucide-react'
+import { Eye, Package, ShoppingCart, Star } from 'lucide-react'
 import { formatUSD } from '../lib/storeInfo'
 
 export default function ProductCard({
@@ -46,11 +46,21 @@ export default function ProductCard({
           </span>
         )}
 
-        {/* Out of stock badge */}
-        {isOutOfStock && (
-          <span className="absolute top-3 right-3 rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-bold tracking-wide text-white shadow-sm">
-            Agotado
-          </span>
+        {/* Featured & Out of stock badges */}
+        {(product.is_featured === true || isOutOfStock) && (
+          <div className="absolute top-3 right-3 flex flex-col items-end gap-1.5">
+            {product.is_featured === true && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/90 bg-amber-50/95 px-2.5 py-1 text-[11px] font-bold text-amber-800 shadow-2xs backdrop-blur-sm">
+                <Star className="h-3 w-3 fill-amber-400 text-amber-500" />
+                <span>Destacado</span>
+              </span>
+            )}
+            {isOutOfStock && (
+              <span className="rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-bold tracking-wide text-white shadow-sm">
+                Agotado
+              </span>
+            )}
+          </div>
         )}
       </a>
 

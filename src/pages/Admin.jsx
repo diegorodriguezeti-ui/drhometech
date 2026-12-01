@@ -11,6 +11,7 @@ import {
   PlusCircle,
   RefreshCw,
   Save,
+  Star,
   Trash2,
   X,
 } from 'lucide-react'
@@ -50,13 +51,15 @@ export default function Admin() {
   const [loadingProducts, setLoadingProducts] = useState(false)
   const [listError, setListError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
+  const [onlyFeatured, setOnlyFeatured] = useState(false)
   const [visibleCount, setVisibleCount] = useState(ADMIN_PAGE_SIZE)
 
-  // Inline edits & stock toggle
+  // Inline edits, stock & featured toggle
   const [priceDrafts, setPriceDrafts] = useState({})
   const [savingPriceId, setSavingPriceId] = useState(null)
   const [savedPriceId, setSavedPriceId] = useState(null)
   const [togglingStockId, setTogglingStockId] = useState(null)
+  const [togglingFeaturedId, setTogglingFeaturedId] = useState(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
 
@@ -165,10 +168,10 @@ export default function Admin() {
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'))
   }, [products])
 
-  const filteredProducts = useMemo(
-    () => filtrarProductosPorBusqueda(products, adminSearch),
-    [products, adminSearch]
-  )
+  const filteredProducts = useMemo(() => {
+    const base = onlyFeatured ? products.filter((p) => p.is_featured === true) : products
+    return filtrarProductosPorBusqueda(base, adminSearch)
+  }, [products, adminSearch, onlyFeatured])
 
   const visibleProducts = useMemo(
     () => filteredProducts.slice(0, visibleCount),
@@ -526,6 +529,32 @@ export default function Admin() {
       setListError(err.message || 'No se pudo actualizar la disponibilidad.')
     } finally {
       setTogglingStockId(null)
+    }
+  }
+
+  async function handleToggleFeatured(product) {
+    const nextFeatured = product.is_featured !== true
+    setTogglingFeaturedId(product.id)
+    setListError('')
+
+    try {
+      const client = requireSupabase()
+      const { data, error } = await client
+        .from('products')
+        .update({ is_featured: nextFeatured })
+        .eq('id', product.id)
+        .select()
+        .single()
+
+      if (error) throw error
+
+      setProducts((prev) =>
+        prev.map((p) => (p.id === product.id ? data || { ...p, is_featured: nextFeatured } : p))
+      )
+    } catch (err) {
+      setListError(err.message || 'No se pudo actualizar el estado destacado.')
+    } finally {
+      setTogglingFeaturedId(null)
     }
   }
 
@@ -947,7 +976,26 @@ export default function Admin() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOnlyFeatured((prev) => !prev)
+                      setVisibleCount(ADMIN_PAGE_SIZE)
+                    }}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition ${
+                      onlyFeatured
+                        ? 'border-amber-300 bg-amber-50 text-amber-800'
+                        : 'border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:text-amber-700'
+                    }`}
+                  >
+                    <Star
+                      className={`h-3.5 w-3.5 ${
+                        onlyFeatured ? 'fill-amber-400 text-amber-500' : 'text-slate-400'
+                      }`}
+                    />
+                    <span>Solo Destacados</span>
+                  </button>
                   <input
                     type="search"
                     value={adminSearch}
@@ -1046,6 +1094,38 @@ export default function Admin() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                          {/* One-click Destacado / Fijar portada */}
+                          <button
+                            type="button"
+                            disabled={togglingFeaturedId === product.id}
+                            onClick={() => handleToggleFeatured(product)}
+                            aria-label={
+                              product.is_featured
+                                ? `Quitar destacado de ${product.name}`
+                                : `Destacar ${product.name}`
+                            }
+                            title={
+                              product.is_featured
+                                ? 'Quitar de destacados en portada'
+                                : 'Fijar como producto destacado en portada'
+                            }
+                            className={`rounded-lg border p-1.5 transition disabled:opacity-60 ${
+                              product.is_featured
+                                ? 'border-amber-300 bg-amber-50 text-amber-500 hover:bg-amber-100'
+                                : 'border-slate-200 bg-white text-slate-400 hover:border-amber-300 hover:text-amber-500'
+                            }`}
+                          >
+                            {togglingFeaturedId === product.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin text-amber-500" />
+                            ) : (
+                              <Star
+                                className={`h-4 w-4 ${
+                                  product.is_featured ? 'fill-amber-400 text-amber-500' : ''
+                                }`}
+                              />
+                            )}
+                          </button>
+
                           {/* One-click Disponible / Agotado Switch */}
                           <button
                             type="button"

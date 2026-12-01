@@ -100,7 +100,21 @@ export default function Storefront({
       )
     })
 
-    return filtrarProductosPorBusqueda(byCategoryAndStock, searchQuery)
+    const matched = filtrarProductosPorBusqueda(byCategoryAndStock, searchQuery)
+
+    return [...matched].sort((a, b) => {
+      const aFeatured = a.is_featured === true
+      const bFeatured = b.is_featured === true
+      if (aFeatured !== bFeatured) {
+        return aFeatured ? -1 : 1
+      }
+      if (aFeatured && bFeatured) {
+        const aTime = Date.parse(a.updated_at || a.created_at || 0) || 0
+        const bTime = Date.parse(b.updated_at || b.created_at || 0) || 0
+        return bTime - aTime
+      }
+      return 0
+    })
   }, [products, activeCategory, searchQuery, onlyAvailable])
 
   const currentFilterKey = `${activeCategory}::${onlyAvailable}::${searchQuery.trim().toLowerCase()}`
