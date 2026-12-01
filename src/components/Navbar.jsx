@@ -1,6 +1,7 @@
 import { Package, Search, ShoppingCart, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { STORE_INFO, formatUSD } from '../lib/storeInfo'
+import { filtrarProductosPorBusqueda } from '../lib/search'
 import { fetchAllProducts, isSupabaseConfigured, supabase } from '../lib/supabase'
 
 function SearchBox({
@@ -149,7 +150,7 @@ export default function Navbar({
     if (isAdminRoute || !isSupabaseConfigured || !supabase) return
     let active = true
 
-    fetchAllProducts('id, name, price, category, image_url').then(({ data, error }) => {
+    fetchAllProducts('id, name, price, category, description, image_url').then(({ data, error }) => {
       if (!active || error || !data) return
       setProducts(data)
     })
@@ -160,15 +161,8 @@ export default function Navbar({
   }, [isAdminRoute])
 
   const suggestions = useMemo(() => {
-    const term = searchQuery.trim().toLowerCase()
-    if (term.length < 3) return []
-    return products
-      .filter((product) => {
-        const name = (product.name || '').toLowerCase()
-        const category = (product.category || '').toLowerCase()
-        return name.includes(term) || category.includes(term)
-      })
-      .slice(0, 5)
+    if (searchQuery.trim().length < 3) return []
+    return filtrarProductosPorBusqueda(products, searchQuery).slice(0, 5)
   }, [products, searchQuery])
 
   const handleSelectProduct = (productId) => {

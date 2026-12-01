@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { STORE_INFO, formatUSD } from '../lib/storeInfo'
+import { filtrarProductosPorBusqueda } from '../lib/search'
 import {
   PRODUCTS_BUCKET,
   fetchAllProducts,
@@ -164,13 +165,10 @@ export default function Admin() {
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'))
   }, [products])
 
-  const filteredProducts = useMemo(() => {
-    const q = adminSearch.trim().toLowerCase()
-    if (!q) return products
-    return products.filter((p) =>
-      `${p.name || ''} ${p.category || ''}`.toLowerCase().includes(q)
-    )
-  }, [products, adminSearch])
+  const filteredProducts = useMemo(
+    () => filtrarProductosPorBusqueda(products, adminSearch),
+    [products, adminSearch]
+  )
 
   const visibleProducts = useMemo(
     () => filteredProducts.slice(0, visibleCount),

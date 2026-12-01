@@ -12,6 +12,7 @@ import BenefitsBar from '../components/BenefitsBar'
 import HeroBanner from '../components/HeroBanner'
 import ProductCard from '../components/ProductCard'
 import { buildWhatsAppContactUrl } from '../lib/storeInfo'
+import { filtrarProductosPorBusqueda } from '../lib/search'
 import { fetchAllProducts, isSupabaseConfigured, supabase } from '../lib/supabase'
 
 const ALL_CATEGORY = 'Todas'
@@ -89,24 +90,17 @@ export default function Storefront({
   const activeCategory = categories.includes(selectedCategory) ? selectedCategory : ALL_CATEGORY
 
   const filteredProducts = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-    return products.filter((product) => {
+    const byCategoryAndStock = products.filter((product) => {
       if (onlyAvailable && product.in_stock === false) {
         return false
       }
-
-      const matchesCategory =
+      return (
         activeCategory === ALL_CATEGORY ||
         (product.category?.trim() || '') === activeCategory
-
-      if (!matchesCategory) return false
-      if (!query) return true
-
-      const haystack = `${product.name || ''} ${product.category || ''} ${
-        product.description || ''
-      }`.toLowerCase()
-      return haystack.includes(query)
+      )
     })
+
+    return filtrarProductosPorBusqueda(byCategoryAndStock, searchQuery)
   }, [products, activeCategory, searchQuery, onlyAvailable])
 
   const currentFilterKey = `${activeCategory}::${onlyAvailable}::${searchQuery.trim().toLowerCase()}`
