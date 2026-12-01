@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Check,
   ImagePlus,
+  KeyRound,
   Loader2,
   Lock,
   LogOut,
@@ -29,6 +30,7 @@ import {
 const MAX_PRODUCT_IMAGES = 5
 const ADMIN_PAGE_SIZE = 40
 const DEFAULT_CATEGORY = 'Producto'
+const OWNER_EMAIL = 'admin@drhometech.com'
 
 function extractStoragePathFromPublicUrl(url) {
   if (!url) return null
@@ -74,6 +76,14 @@ export default function Admin() {
   const [submitting, setSubmitting] = useState(false)
   const [formFeedback, setFormFeedback] = useState({ type: '', message: '' })
 
+  // Owner password change modal state
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [passwordError, setPasswordError] = useState('')
+  const [passwordSuccess, setPasswordSuccess] = useState('')
+  const [updatingPassword, setUpdatingPassword] = useState(false)
+
   const formSectionRef = useRef(null)
   const formImagesRef = useRef([])
   useEffect(() => {
@@ -115,6 +125,22 @@ export default function Admin() {
       }
     }
   }, [])
+
+  // Lock background scroll when password modal is open
+  useEffect(() => {
+    if (!isPasswordModalOpen) return
+    document.body.style.overflow = 'hidden'
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !updatingPassword) {
+        setIsPasswordModalOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = ''
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isPasswordModalOpen, updatingPassword])
 
   const applyProductsRows = useCallback((rows) => {
     setProducts(rows)
@@ -200,6 +226,48 @@ export default function Admin() {
     if (!supabase) return
     await supabase.auth.signOut()
     setProducts([])
+  }
+
+  function openPasswordModal() {
+    setNewPassword('')
+    setConfirmPassword('')
+    setPasswordError('')
+    setPasswordSuccess('')
+    setIsPasswordModalOpen(true)
+  }
+
+  async function handleChangePassword(e) {
+    e.preventDefault()
+    setPasswordError('')
+    setPasswordSuccess('')
+
+    if (newPassword.length < 6) {
+      setPasswordError('La nueva contraseña debe tener al menos 6 caracteres.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('Las contraseñas no coinciden.')
+      return
+    }
+
+    setUpdatingPassword(true)
+    try {
+      const client = requireSupabase()
+      const { error } = await client.auth.updateUser({ password: newPassword })
+      if (error) throw error
+
+      setPasswordSuccess('Contraseña actualizada correctamente.')
+      setNewPassword('')
+      setConfirmPassword('')
+      setTimeout(() => {
+        setIsPasswordModalOpen(false)
+        setPasswordSuccess('')
+      }, 1400)
+    } catch (err) {
+      setPasswordError(err.message || 'No se pudo actualizar la contraseña.')
+    } finally {
+      setUpdatingPassword(false)
+    }
   }
 
   function revokeNewPreviews(imagesList) {
@@ -693,6 +761,8 @@ export default function Admin() {
     )
   }
 
+  const isOwner = (session.user?.email || '').trim().toLowerCase() === OWNER_EMAIL
+
   return (
     <div className="flex-1 bg-[#F8FAFC]">
       <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -711,14 +781,27 @@ export default function Admin() {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0A2540] shadow-2xs transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
-          >
-            <LogOut className="h-4 w-4" />
-            <span>Cerrar sesión</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isOwner && (
+              <button
+                type="button"
+                onClick={openPasswordModal}
+                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0A2540] shadow-2xs transition hover:border-[#00A8E8] hover:text-[#00A8E8]"
+              >
+                <KeyRound className="h-4 w-4 text-[#00A8E8]" />
+                <span>Cambiar clave</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-[#0A2540] shadow-2xs transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>Cerrar sesión</span>
+            </button>
+          </div>
         </div>
 
         <div className="mt-8 grid gap-8 lg:grid-cols-12">
@@ -1261,6 +1344,122 @@ export default function Admin() {
           </section>
         </div>
       </main>
+
+      {isOwner && isPasswordModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A2540]/45 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Cambiar contraseña"
+          onClick={() => {
+            if (!updatingPassword) setIsPasswordModalOpen(false)
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00A8E8]/10 text-[#00A8E8]">
+                  <KeyRound className="h-4 w-4" />
+                </div>
+                <div>
+                  <h2 className="text-base font-bold text-[#0A2540]">Cambiar contraseña</h2>
+                  <p className="text-xs text-slate-500">{OWNER_EMAIL}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={updatingPassword}
+                onClick={() => setIsPasswordModalOpen(false)}
+                aria-label="Cerrar modal"
+                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-[#0A2540]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleChangePassword} className="mt-5 space-y-4">
+              <div>
+                <label
+                  htmlFor="new-password"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Nueva contraseña
+                </label>
+                <input
+                  id="new-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Mínimo 6 caracteres"
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0A2540] focus:border-[#00A8E8] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="confirm-password"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Confirmar contraseña
+                </label>
+                <input
+                  id="confirm-password"
+                  type="password"
+                  required
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Repite la nueva contraseña"
+                  className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-[#0A2540] focus:border-[#00A8E8] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              {passwordError && (
+                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+                  {passwordError}
+                </div>
+              )}
+
+              {passwordSuccess && (
+                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700">
+                  <Check className="h-4 w-4 shrink-0" />
+                  <span>{passwordSuccess}</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={updatingPassword}
+                  onClick={() => setIsPasswordModalOpen(false)}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={updatingPassword}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#00A8E8] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#0090C7] disabled:opacity-60"
+                >
+                  {updatingPassword ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Guardando...</span>
+                    </>
+                  ) : (
+                    <span>Guardar clave</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
