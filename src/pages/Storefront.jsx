@@ -12,7 +12,7 @@ import BenefitsBar from '../components/BenefitsBar'
 import HeroBanner from '../components/HeroBanner'
 import ProductCard from '../components/ProductCard'
 import { buildWhatsAppContactUrl } from '../lib/storeInfo'
-import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { fetchAllProducts, isSupabaseConfigured, supabase } from '../lib/supabase'
 
 const ALL_CATEGORY = 'Todas'
 const PAGE_SIZE = 24
@@ -40,10 +40,7 @@ export default function Storefront({
       return { data: [], error: MISSING_ENV_MSG }
     }
 
-    const { data, error } = await supabase
-      .from('products')
-      .select('*')
-      .order('created_at', { ascending: false })
+    const { data, error } = await fetchAllProducts('*')
 
     if (error) {
       return {

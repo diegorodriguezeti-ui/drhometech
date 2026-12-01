@@ -1,7 +1,7 @@
 import { Package, Search, ShoppingCart, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { STORE_INFO, formatUSD } from '../lib/storeInfo'
-import { isSupabaseConfigured, supabase } from '../lib/supabase'
+import { fetchAllProducts, isSupabaseConfigured, supabase } from '../lib/supabase'
 
 function SearchBox({
   id,
@@ -149,14 +149,10 @@ export default function Navbar({
     if (isAdminRoute || !isSupabaseConfigured || !supabase) return
     let active = true
 
-    supabase
-      .from('products')
-      .select('id, name, price, category, image_url')
-      .order('created_at', { ascending: false })
-      .then(({ data, error }) => {
-        if (!active || error || !data) return
-        setProducts(data)
-      })
+    fetchAllProducts('id, name, price, category, image_url').then(({ data, error }) => {
+      if (!active || error || !data) return
+      setProducts(data)
+    })
 
     return () => {
       active = false

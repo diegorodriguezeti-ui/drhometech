@@ -18,12 +18,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { STORE_INFO, formatUSD } from '../lib/storeInfo'
 import {
   PRODUCTS_BUCKET,
+  fetchAllProducts,
   isSupabaseConfigured,
   requireSupabase,
   supabase,
 } from '../lib/supabase'
 
 const MAX_PRODUCT_IMAGES = 5
+const ADMIN_PAGE_SIZE = 40
+const DEFAULT_CATEGORY = 'Producto'
 
 function extractStoragePathFromPublicUrl(url) {
   if (!url) return null
@@ -46,6 +49,7 @@ export default function Admin() {
   const [loadingProducts, setLoadingProducts] = useState(false)
   const [listError, setListError] = useState('')
   const [adminSearch, setAdminSearch] = useState('')
+  const [visibleCount, setVisibleCount] = useState(ADMIN_PAGE_SIZE)
 
   // Inline edits & stock toggle
   const [priceDrafts, setPriceDrafts] = useState({})
@@ -59,7 +63,7 @@ export default function Admin() {
   const [editingProduct, setEditingProduct] = useState(null)
   const [name, setName] = useState('')
   const [price, setPrice] = useState('')
-  const [category, setCategory] = useState('')
+  const [category, setCategory] = useState(DEFAULT_CATEGORY)
   const [description, setDescription] = useState('')
   const [formImages, setFormImages] = useState([])
   const [compressionNote, setCompressionNote] = useState('')
@@ -122,10 +126,7 @@ export default function Admin() {
     setLoadingProducts(true)
     setListError('')
 
-    const { data, error } = await supabase
-      .from('products')
-      .select('*')
-      .order('created_at', { ascending: false })
+    const { data, error } = await fetchAllProducts('*')
 
     if (error) {
       setListError(error.message || 'No se pudieron cargar los productos.')
@@ -139,20 +140,16 @@ export default function Admin() {
     if (!session || !supabase) return
     let active = true
 
-    supabase
-      .from('products')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .then(({ data, error }) => {
-        if (!active) return
-        if (error) {
-          setListError(error.message || 'No se pudieron cargar los productos.')
-        } else {
-          setListError('')
-          applyProductsRows(data || [])
-        }
-        setLoadingProducts(false)
-      })
+    fetchAllProducts('*').then(({ data, error }) => {
+      if (!active) return
+      if (error) {
+        setListError(error.message || 'No se pudieron cargar los productos.')
+      } else {
+        setListError('')
+        applyProductsRows(data || [])
+      }
+      setLoadingProducts(false)
+    })
 
     return () => {
       active = false
@@ -174,6 +171,11 @@ export default function Admin() {
       `${p.name || ''} ${p.category || ''}`.toLowerCase().includes(q)
     )
   }, [products, adminSearch])
+
+  const visibleProducts = useMemo(
+    () => filteredProducts.slice(0, visibleCount),
+    [filteredProducts, visibleCount]
+  )
 
   async function handleLogin(e) {
     e.preventDefault()
@@ -234,7 +236,7 @@ export default function Admin() {
     setEditingProduct(null)
     setName('')
     setPrice('')
-    setCategory('')
+    setCategory(DEFAULT_CATEGORY)
     setDescription('')
     setFormImages([])
     setCompressionNote('')
@@ -951,7 +953,10 @@ export default function Admin() {
                   <input
                     type="search"
                     value={adminSearch}
-                    onChange={(e) => setAdminSearch(e.target.value)}
+                    onChange={(e) => {
+                      setAdminSearch(e.target.value)
+                      setVisibleCount(ADMIN_PAGE_SIZE)
+                    }}
                     placeholder="Filtrar inventario..."
                     className="rounded-full border border-slate-200 bg-[#F8FAFC] px-3.5 py-1.5 text-xs text-[#0A2540] placeholder-slate-400 focus:border-[#00A8E8] focus:bg-white focus:outline-none"
                   />
@@ -988,7 +993,8 @@ export default function Admin() {
                     </p>
                   </div>
                 ) : (
-                  filteredProducts.map((product) => {
+                  <>
+                    {visibleProducts.map((product) => {
                     const draftValue = priceDrafts[product.id] ?? String(product.price ?? '')
                     const hasPriceChanged =
                       Number.parseFloat(draftValue) !== Number(product.price)
@@ -1154,7 +1160,23 @@ export default function Admin() {
                         </div>
                       </div>
                     )
-                  })
+                    })}
+
+                    {visibleProducts.length < filteredProducts.length && (
+                      <div className="pt-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setVisibleCount((prev) => prev + ADMIN_PAGE_SIZE)}
+                          className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-5 py-2 text-xs font-bold text-[#0A2540] shadow-xs transition hover:border-[#00A8E8] hover:text-[#00A8E8]"
+                        >
+                          <span>Cargar más</span>
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                            {visibleProducts.length} de {filteredProducts.length}
+                          </span>
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </div>
